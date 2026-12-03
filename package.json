@@ -9,7 +9,7 @@
     "@fastify/deepmerge": "^3.1.0",
     "cookie": "^2.0.0",
     "process-warning": "^5.0.0",
-    "set-cookie-parser": "^3.0.1"
+    "set-cookie-parser": "^4.0.0"
   },
   "devDependencies": {
     "@fastify/ajv-compiler": "^4.0.5",
