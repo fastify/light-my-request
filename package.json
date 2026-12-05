@@ -6,9 +6,9 @@
   "type": "commonjs",
   "types": "types/index.d.ts",
   "dependencies": {
-    "@fastify/deepmerge": "^3.1.0",
+    "@fastify/deepmerge": "^4.0.0",
     "cookie": "^2.0.0",
-    "process-warning": "^5.0.0",
+    "process-warning": "^6.0.0",
     "set-cookie-parser": "^4.0.0"
   },
   "devDependencies": {
