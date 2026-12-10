@@ -357,3 +357,35 @@ test("stream mode - passes payload when using express' send", (t, done) => {
     })
   })
 })
+
+test('stream mode - binary chunks are not copied', (t, done) => {
+  t.plan(8)
+
+  const buffer = Buffer.from('hello ')
+  const uint8Array = new Uint8Array(Buffer.from('world'))
+
+  const dispatch = function (req, res) {
+    res.writeHead(200)
+    res.write(buffer)
+    res.write(uint8Array)
+    res.end('!')
+  }
+
+  inject(dispatch, { method: 'GET', url: '/', payloadAsStream: true }, (err, res) => {
+    t.assert.ifError(err)
+
+    const chunks = []
+    const stream = res.stream()
+    stream.on('data', (chunk) => chunks.push(chunk))
+    stream.on('end', () => {
+      t.assert.strictEqual(chunks.length, 3)
+      t.assert.strictEqual(chunks[0], buffer)
+      t.assert.ok(Buffer.isBuffer(chunks[1]))
+      t.assert.strictEqual(chunks[1].buffer, uint8Array.buffer)
+      t.assert.strictEqual(chunks[1].byteOffset, uint8Array.byteOffset)
+      t.assert.strictEqual(chunks[1].byteLength, uint8Array.byteLength)
+      t.assert.strictEqual(Buffer.concat(chunks).toString(), 'hello world!')
+      done()
+    })
+  })
+})
