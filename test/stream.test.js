@@ -100,6 +100,53 @@ test('stream mode - returns chunked payload', (t, done) => {
   })
 })
 
+test('stream mode - chunks do not share the Buffer pool', (t, done) => {
+  t.plan(19)
+  const source = Buffer.from('buffer')
+  const dispatch = function (_req, res) {
+    res.writeHead(200, 'OK')
+    res.write('string')
+    res.write(source)
+    res.write(new Uint8Array([1, 2, 3]))
+    res.write('00ff', 'hex')
+    res.write('aGVsbG8=', 'base64')
+    res.write('é', () => {})
+    res.write('abzz', 'hex')
+    res.end('end')
+  }
+
+  const expected = [
+    Buffer.from('string'),
+    source,
+    Buffer.from([1, 2, 3]),
+    Buffer.from([0, 255]),
+    Buffer.from('hello'),
+    Buffer.from('é'),
+    Buffer.from([0xab]),
+    Buffer.from('end')
+  ]
+
+  inject(dispatch, { method: 'GET', url: '/', payloadAsStream: true }, (err, res) => {
+    t.assert.ifError(err)
+    const chunks = []
+    const stream = res.stream()
+    stream.on('data', (chunk) => {
+      chunks.push(chunk)
+    })
+    stream.on('end', () => {
+      t.assert.deepStrictEqual(chunks, expected)
+      for (const chunk of chunks) {
+        t.assert.strictEqual(chunk.byteOffset, 0)
+        t.assert.strictEqual(chunk.buffer.byteLength, chunk.byteLength)
+      }
+      // the chunk is a copy, the caller can reuse its buffer
+      source.fill(0)
+      t.assert.strictEqual(chunks[1].toString(), 'buffer')
+      done()
+    })
+  })
+})
+
 test('stream mode - backpressure', (t, done) => {
   t.plan(7)
   let expected
