@@ -896,6 +896,57 @@ test('_read() plays payload', (t, done) => {
   })
 })
 
+test('delivers a non-stream payload without waiting for the event loop', (t, done) => {
+  t.plan(5)
+  const body = 'something special just for you'
+  let immediate = false
+
+  const dispatch = function (req, res) {
+    const chunk = req.read()
+    t.assert.ok(Buffer.isBuffer(chunk))
+    t.assert.strictEqual(chunk.toString(), body)
+
+    req.on('end', () => {
+      t.assert.strictEqual(immediate, false)
+      res.writeHead(200, { 'Content-Type': 'text/plain' })
+      res.end(chunk)
+    })
+    req.resume()
+  }
+
+  inject(dispatch, { method: 'POST', url: '/', payload: body }, (err, res) => {
+    t.assert.ifError(err)
+    t.assert.strictEqual(res.payload, body)
+    done()
+  })
+
+  setImmediate(() => { immediate = true })
+})
+
+test('simulated error and close are emitted after the payload', (t, done) => {
+  t.plan(2)
+  const events = []
+
+  const dispatch = function (req, res) {
+    const chunk = req.read()
+    events.push('read:' + chunk)
+
+    // listeners attached after the payload has been read
+    req.on('error', () => { events.push('error') })
+    req.on('close', () => {
+      events.push('close')
+      res.writeHead(200, { 'Content-Length': 0 })
+      res.end()
+    })
+  }
+
+  inject(dispatch, { method: 'POST', url: '/', payload: 'hello', simulate: { error: true, close: true } }, (err) => {
+    t.assert.ifError(err)
+    t.assert.deepStrictEqual(events, ['read:hello', 'error', 'close'])
+    done()
+  })
+})
+
 test('simulates split', (t, done) => {
   t.plan(2)
   const dispatch = function (req, res) {
