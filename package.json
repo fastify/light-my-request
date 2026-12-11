@@ -1,6 +1,6 @@
 {
   "name": "light-my-request",
-  "version": "6.8.3",
+  "version": "6.8.4",
   "description": "Fake HTTP injection library",
   "main": "index.js",
   "type": "commonjs",
