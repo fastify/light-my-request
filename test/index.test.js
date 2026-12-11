@@ -813,6 +813,130 @@ test('can handle a stream payload of utf-8 strings', (t, done) => {
   })
 })
 
+test('does not copy the chunks of a stream payload', (t, done) => {
+  t.plan(5)
+
+  const first = Buffer.from('hello ')
+  const second = Buffer.from('world')
+  const chunks = []
+
+  const dispatch = function (req, res) {
+    req.on('data', (chunk) => chunks.push(chunk))
+    req.on('end', () => {
+      res.writeHead(200, { 'Content-Type': 'text/plain' })
+      res.end(Buffer.concat(chunks))
+    })
+  }
+
+  // Both chunks are buffered by the payload before the request is read
+  const payload = new Readable({ read () {} })
+  payload.push(first)
+  payload.push(second)
+  payload.push(null)
+
+  inject(dispatch, { method: 'POST', url: '/', payload }, (err, res) => {
+    t.assert.ifError(err)
+    t.assert.strictEqual(chunks.length, 2)
+    t.assert.strictEqual(chunks[0], first)
+    t.assert.strictEqual(chunks[1], second)
+    t.assert.strictEqual(res.payload, 'hello world')
+    done()
+  })
+})
+
+test('applies backpressure to a stream payload', (t, done) => {
+  t.plan(5)
+
+  const chunk = Buffer.alloc(16 * 1024, 'a')
+  const total = 32 * chunk.length
+
+  const payload = new Readable({ highWaterMark: total, read () {} })
+  for (let i = 0; i < total; i += chunk.length) {
+    payload.push(chunk)
+  }
+  payload.push(null)
+
+  const dispatch = function (req, res) {
+    // Start reading without consuming
+    req.once('readable', () => {
+      t.assert.ok(payload.isPaused())
+      t.assert.ok(req.readableLength < total)
+      t.assert.ok(payload.readableLength > 0)
+
+      let received = 0
+      req.on('data', (data) => { received += data.length })
+      req.on('end', () => {
+        res.writeHead(200, { 'Content-Type': 'text/plain' })
+        res.end('' + received)
+      })
+    })
+  }
+
+  inject(dispatch, { method: 'POST', url: '/', payload }, (err, res) => {
+    t.assert.ifError(err)
+    t.assert.strictEqual(res.payload, '' + total)
+    done()
+  })
+})
+
+test('can handle a stream payload that was paused', (t, done) => {
+  t.plan(2)
+
+  const dispatch = function (req, res) {
+    let received = ''
+    req.on('data', (chunk) => { received += chunk })
+    req.on('end', () => {
+      res.writeHead(200, { 'Content-Type': 'text/plain' })
+      res.end(received)
+    })
+  }
+
+  const payload = new Readable({ read () {} })
+  payload.push('hello ')
+  payload.push('world')
+  payload.push(null)
+  payload.pause()
+
+  inject(dispatch, { method: 'POST', url: '/', payload }, (err, res) => {
+    t.assert.ifError(err)
+    t.assert.strictEqual(res.payload, 'hello world')
+    done()
+  })
+})
+
+test('stops reading a stream payload when the request is destroyed', (t, done) => {
+  t.plan(5)
+
+  const chunk = Buffer.alloc(1024, 'a')
+  const payload = new Readable({ highWaterMark: 64 * chunk.length, read () {} })
+  for (let i = 0; i < 32; i++) {
+    payload.push(chunk)
+  }
+
+  let received = 0
+  const dispatch = function (req, res) {
+    req.on('error', () => {})
+    req.on('data', () => {
+      if (++received === 2) {
+        req.destroy(new Error('kaboom'))
+        res.writeHead(200, { 'Content-Type': 'text/plain' })
+        res.end('destroyed')
+      }
+    })
+  }
+
+  inject(dispatch, { method: 'POST', url: '/', payload }, (err, res) => {
+    t.assert.ifError(err)
+    t.assert.strictEqual(res.payload, 'destroyed')
+    setImmediate(() => {
+      t.assert.strictEqual(received, 2)
+      t.assert.ok(payload.isPaused())
+      t.assert.ok(payload.readableLength > 0)
+      done()
+    })
+  })
+})
+
 test('can override stream payload content-length header', (t, done) => {
   t.plan(2)
   const dispatch = function (req, res) {
