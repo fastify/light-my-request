@@ -134,3 +134,35 @@ test('a write after the end is reported by http', async (t) => {
   const res = await inject(dispatch, { method: 'GET', url: 'http://example.com:8080/hello' })
   t.assert.strictEqual(res.statusCode, 200)
 })
+
+test('a write in the callback of end is reported by http', async (t) => {
+  t.plan(3)
+
+  const dispatch = function (_req, res) {
+    res.end('ok', () => {
+      t.assert.strictEqual(res.destroyed, false)
+      res.write('late', (err) => {
+        t.assert.strictEqual(err.code, 'ERR_STREAM_WRITE_AFTER_END')
+      })
+    })
+  }
+
+  const res = await inject(dispatch, { method: 'GET', url: 'http://example.com:8080/hello' })
+  t.assert.strictEqual(res.payload, 'ok')
+})
+
+test('a write after destroy is reported by http', (t, done) => {
+  t.plan(2)
+
+  const dispatch = function (_req, res) {
+    res.destroy()
+    res.write('late', (err) => {
+      t.assert.strictEqual(err.code, 'ERR_STREAM_DESTROYED')
+      done()
+    })
+  }
+
+  inject(dispatch, { method: 'GET', url: 'http://example.com:8080/hello' }, (err) => {
+    t.assert.strictEqual(err.code, 'LIGHT_ECONNRESET')
+  })
+})
