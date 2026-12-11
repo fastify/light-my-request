@@ -136,11 +136,12 @@ test('a write after the end is reported by http', async (t) => {
 })
 
 test('a write in the callback of end is reported by http', async (t) => {
-  t.plan(3)
+  t.plan(2)
 
   const dispatch = function (_req, res) {
+    // Depending on the version of Node.js, this callback runs before or after
+    // the response is destroyed
     res.end('ok', () => {
-      t.assert.strictEqual(res.destroyed, false)
       res.write('late', (err) => {
         t.assert.strictEqual(err.code, 'ERR_STREAM_WRITE_AFTER_END')
       })
