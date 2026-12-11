@@ -205,6 +205,28 @@ test('includes deprecated connection on request', (t, done) => {
   })
 })
 
+test('custom Request class keeps its own connection accessor', (t, done) => {
+  t.plan(3)
+
+  class MyRequest extends http.IncomingMessage {
+    get connection () {
+      return 'custom'
+    }
+  }
+
+  const dispatch = function (req, res) {
+    t.assert.ok(req instanceof MyRequest)
+    t.assert.strictEqual(req.connection, 'custom')
+    res.writeHead(200)
+    res.end()
+  }
+
+  inject(dispatch, { method: 'GET', url: 'http://example.com:8080/hello', Request: MyRequest }, (err) => {
+    t.assert.ifError(err)
+    done()
+  })
+})
+
 const parseQuery = url => {
   const parsedURL = parseURL(url)
   return qs.parse(parsedURL.search.slice(1))
