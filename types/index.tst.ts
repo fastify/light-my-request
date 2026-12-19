@@ -12,6 +12,11 @@ expect({ validate: true }).type.toBeAssignableTo<InjectOptions>()
 expect({ validate: false }).type.toBeAssignableTo<InjectOptions>()
 expect({ method: 'REBIND', url: '/' }).type.toBeAssignableTo<InjectOptions>()
 expect({ method: 'REBIND' }).type.toBeAssignableTo<InjectOptions>()
+expect({ simulate: { end: false } }).type.toBeAssignableTo<InjectOptions>()
+expect({ simulate: { split: true } }).type.toBeAssignableTo<InjectOptions>()
+expect({ simulate: { error: true, close: true } }).type.toBeAssignableTo<InjectOptions>()
+expect({ simulate: { end: false, split: true, error: true, close: true } }).type.toBeAssignableTo<InjectOptions>()
+expect({ simulate: { end: 'false' } }).type.not.toBeAssignableTo<InjectOptions>()
 
 const dispatch: http.RequestListener = function (req, res) {
   expect(req).type.toBeAssignableTo<http.IncomingMessage>()
