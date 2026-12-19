@@ -922,6 +922,27 @@ test('simulates split', (t, done) => {
   })
 })
 
+test('simulates split without breaking multi-byte characters in a string payload', (t, done) => {
+  t.plan(3)
+  const dispatch = function (req, res) {
+    const chunks = []
+    req.on('data', (chunk) => chunks.push(chunk))
+    req.on('end', () => {
+      res.end(Buffer.concat(chunks))
+    })
+  }
+
+  // U+1F600 is a surrogate pair in a JS string, so slicing the string
+  // between its two halves would send invalid UTF-8
+  const body = '\u{1F600}'
+  inject(dispatch, { method: 'POST', url: '/', payload: body, simulate: { split: true } }, (err, res) => {
+    t.assert.ifError(err)
+    t.assert.strictEqual(res.payload, body)
+    t.assert.strictEqual(res.rawPayload.length, Buffer.byteLength(body))
+    done()
+  })
+})
+
 test('simulates error', (t, done) => {
   t.plan(2)
   const dispatch = function (req, res) {
