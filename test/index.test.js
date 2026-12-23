@@ -437,6 +437,27 @@ test('optionally accepts an object as url', (t, done) => {
   })
 })
 
+test('optionally accepts a URL instance as url', (t, done) => {
+  t.plan(5)
+  const output = 'example.com:8080|/hello?test=1234'
+
+  const dispatch = function (req, res) {
+    res.writeHead(200, { 'Content-Type': 'text/plain', 'Content-Length': output.length })
+    res.end(req.headers.host + '|' + req.url)
+  }
+
+  const url = new URL('http://example.com:8080/hello?test=1234')
+
+  inject(dispatch, { url }, (err, res) => {
+    t.assert.ifError(err)
+    t.assert.ok(res.headers.date)
+    t.assert.ok(res.headers.connection)
+    t.assert.ifError(res.headers['transfer-encoding'])
+    t.assert.strictEqual(res.payload, output)
+    done()
+  })
+})
+
 test('leaves user-agent unmodified', (t, done) => {
   t.plan(2)
   const dispatch = function (req, res) {
