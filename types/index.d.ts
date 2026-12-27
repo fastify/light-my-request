@@ -50,6 +50,7 @@ declare namespace inject {
       error: boolean,
       close: boolean
     }
+    http2?: boolean
     authority?: string
     remoteAddress?: string
     method?: HTTPMethods

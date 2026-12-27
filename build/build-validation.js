@@ -72,6 +72,7 @@ const schema = {
         close: { type: 'boolean' }
       }
     },
+    http2: { type: 'boolean' },
     authority: { type: 'string' },
     remoteAddress: { type: 'string' },
     method: { type: 'string', enum: http.METHODS.concat(http.METHODS.map(toLowerCase)) },

@@ -6,6 +6,8 @@ import { expect } from 'tstyche'
 import { bindInject, type BoundInjectFunction, type Chain, type DispatchFunc, inject, type InjectOptions, isInjection, type Response } from '.'
 
 expect({ url: '/' }).type.toBeAssignableTo<InjectOptions>()
+expect({ url: '/', http2: true }).type.toBeAssignableTo<InjectOptions>()
+expect({ url: '/', http2: '2.0' }).type.not.toBeAssignableTo<InjectOptions>()
 expect({ autoStart: true }).type.toBeAssignableTo<InjectOptions>()
 expect({ autoStart: false }).type.toBeAssignableTo<InjectOptions>()
 expect({ validate: true }).type.toBeAssignableTo<InjectOptions>()
