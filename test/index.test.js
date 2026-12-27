@@ -2270,6 +2270,20 @@ test('Can parse paths with two leading slashes', (t) => {
   t.assert.strictEqual(parsedURL.href, 'http://localhost//test')
 })
 
+test('Can parse paths with leading slash and backslash as paths', async (t) => {
+  for (const url of ['/\\test', '\\\\test', '\\/test']) {
+    const parsedURL = parseURL(url, undefined)
+    t.assert.strictEqual(parsedURL.host, 'localhost', url)
+    t.assert.strictEqual(parsedURL.href, 'http://localhost//test', url)
+  }
+
+  const dispatch = (req, res) => {
+    res.end(req.headers.host + '|' + req.url)
+  }
+  const response = await inject(dispatch, { method: 'GET', url: '/\\evil.test/x' })
+  t.assert.ok(response.payload.startsWith('localhost:80|'), response.payload)
+})
+
 test('Can parse URLs with two leading slashes', (t) => {
   t.plan(1)
   const parsedURL = parseURL('https://example.com//test', undefined)
