@@ -896,6 +896,115 @@ test('_read() plays payload', (t, done) => {
   })
 })
 
+test('delivers a non-stream payload without waiting for the event loop', (t, done) => {
+  t.plan(5)
+  const body = 'something special just for you'
+  let immediate = false
+
+  const dispatch = function (req, res) {
+    const chunk = req.read()
+    t.assert.ok(Buffer.isBuffer(chunk))
+    t.assert.strictEqual(chunk.toString(), body)
+
+    req.on('end', () => {
+      t.assert.strictEqual(immediate, false)
+      res.writeHead(200, { 'Content-Type': 'text/plain' })
+      res.end(chunk)
+    })
+    req.resume()
+  }
+
+  // Scheduled before the inject, so that it would run ahead of an immediate
+  // used to deliver the payload.
+  setImmediate(() => { immediate = true })
+
+  inject(dispatch, { method: 'POST', url: '/', payload: body }, (err, res) => {
+    t.assert.ifError(err)
+    t.assert.strictEqual(res.payload, body)
+    done()
+  })
+})
+
+test('simulated error and close reach listeners added after the body was read', (t, done) => {
+  t.plan(2)
+  const events = []
+
+  const dispatch = function (req, res) {
+    req.on('data', (chunk) => { events.push('data:' + chunk) })
+
+    // one tick after the request started to flow
+    process.nextTick(() => {
+      process.nextTick(() => {
+        req.on('error', () => { events.push('error') })
+        req.on('close', () => { events.push('close') })
+        req.on('end', () => {
+          events.push('end')
+          res.writeHead(200, { 'Content-Length': 0 })
+          res.end()
+        })
+      })
+    })
+  }
+
+  inject(dispatch, { method: 'POST', url: '/', payload: 'hello', simulate: { error: true, close: true } }, (err) => {
+    t.assert.ifError(err)
+    t.assert.deepStrictEqual(events, ['data:hello', 'error', 'close', 'end'])
+    done()
+  })
+})
+
+test('request destroyed right after its body was read errors', (t, done) => {
+  t.plan(3)
+
+  const dispatch = function (req, res) {
+    t.assert.strictEqual(req.read().toString(), 'hello')
+    req.destroy()
+  }
+
+  inject(dispatch, { method: 'POST', url: '/', payload: 'hello' }, (err, res) => {
+    t.assert.equal(res, null)
+    t.assert.equal(err.code, 'LIGHT_ECONNRESET')
+    done()
+  })
+})
+
+test('request aborted right after its body was read errors', (t, done) => {
+  t.plan(2)
+  const controller = new AbortController()
+
+  const dispatch = function (req, res) {
+    req.read()
+    controller.abort()
+  }
+
+  inject(dispatch, { method: 'POST', url: '/', payload: 'hello', signal: controller.signal }, (err, res) => {
+    t.assert.equal(res, null)
+    t.assert.equal(err.name, 'AbortError')
+    done()
+  })
+})
+
+test('destroying a request whose body has ended is a no-op', (t, done) => {
+  t.plan(2)
+
+  const dispatch = function (req, res) {
+    req.on('end', () => {
+      req.destroy()
+      setImmediate(() => {
+        res.writeHead(200, { 'Content-Type': 'text/plain' })
+        res.end('hi')
+      })
+    })
+    req.resume()
+  }
+
+  inject(dispatch, { method: 'POST', url: '/', payload: 'hello' }, (err, res) => {
+    t.assert.ifError(err)
+    t.assert.strictEqual(res.payload, 'hi')
+    done()
+  })
+})
+
 test('simulates split', (t, done) => {
   t.plan(2)
   const dispatch = function (req, res) {
