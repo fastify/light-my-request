@@ -45,10 +45,10 @@ declare namespace inject {
     headers?: http.IncomingHttpHeaders | http.OutgoingHttpHeaders
     query?: string | { [k: string]: string | string[] }
     simulate?: {
-      end: boolean,
-      split: boolean,
-      error: boolean,
-      close: boolean
+      end?: boolean,
+      split?: boolean,
+      error?: boolean,
+      close?: boolean
     }
     authority?: string
     remoteAddress?: string
