@@ -1728,6 +1728,27 @@ test('send cookie omits Path that does not match the request URL', (t, done) => 
   })
 })
 
+test('send cookie omits the Cookie header when every cookie is filtered out by Path', async (t) => {
+  const dispatch = function (req, res) {
+    res.writeHead(200, { 'Content-Type': 'application/json' })
+    res.end(JSON.stringify({
+      cookie: req.headers.cookie ?? null,
+      rawHeaders: req.rawHeaders
+    }))
+  }
+
+  const res = await inject(dispatch, {
+    url: '/account/other',
+    cookies: {
+      scoped: { value: 'uid-cookie', path: '/account/123' }
+    }
+  })
+
+  const { cookie, rawHeaders } = JSON.parse(res.payload)
+  t.assert.strictEqual(cookie, null)
+  t.assert.strictEqual(rawHeaders.includes('cookie'), false)
+})
+
 test('send cookie includes Path that matches the request URL', (t, done) => {
   t.plan(2)
   const dispatch = function (req, res) {
