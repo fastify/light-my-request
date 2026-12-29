@@ -157,6 +157,8 @@ Injects a fake request into an HTTP server.
   - `remoteAddress` - an optional string specifying the client remote address. Defaults to `'127.0.0.1'`.
   - `payload` - an optional request payload. Can be a string, Buffer, Stream, or object. If the payload is string, Buffer or Stream is used as is as the request payload. Otherwise, it is serialized with `JSON.stringify` forcing the request to have the `Content-type` equal to `application/json`
   - `query` - an optional object or string containing query parameters.
+    When passed as a string, it replaces matching parameters in the URL and
+    appends the supplied pairs in order, including repeated keys.
   - `body` - alias for payload.
   - `simulate` - an object containing flags to simulate various conditions:
     - `end` - indicates whether the request will fire an `end` event. Defaults to `undefined`, meaning an `end` event will fire.

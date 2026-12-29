@@ -291,6 +291,16 @@ test('passes query as a string', (t, done) => {
   })
 })
 
+test('preserves interleaved query parameters when replacing existing values', async (t) => {
+  const query = 'tag=a&sort=date&tag=b'
+  const res = await inject((req, res) => res.end(req.url), {
+    url: '/items?page=2&tag=old&sort=name',
+    query
+  })
+
+  t.assert.strictEqual(res.payload, '/items?page=2&tag=a&sort=date&tag=b')
+})
+
 test('query as a string will be merged into that in url', (t, done) => {
   t.plan(2)
 
